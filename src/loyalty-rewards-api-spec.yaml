@@ -1,0 +1,1196 @@
+openapi: 3.0.3
+info:
+  title: E-Commerce Loyalty Rewards API
+  description: |
+    API specification for the Smart Loyalty Point Redemption feature in the e-commerce checkout process.
+    This API enables registered users to redeem accumulated loyalty points for discounts during checkout,
+    with support for eligibility validation, point conversion, partial payments, and refund processing.
+    
+    **Key Features:**
+    - User eligibility verification for point redemption
+    - Real-time point-to-currency conversion (100 points = $1 USD)
+    - Cart minimum validation ($20 subtotal requirement)
+    - Partial payment processing with multiple payment methods
+    - Automated point refund on order cancellation
+    - Business rule enforcement (expiration, exclusions)
+    
+    **Base URL:** `https://api.ecommerce.example.com/v1`
+  version: 1.0.0
+  contact:
+    name: E-Commerce API Support
+    email: api-support@ecommerce.example.com
+  license:
+    name: Proprietary
+    
+servers:
+  - url: https://api.ecommerce.example.com/v1
+    description: Production server
+  - url: https://staging-api.ecommerce.example.com/v1
+    description: Staging server
+  - url: https://dev-api.ecommerce.example.com/v1
+    description: Development server
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Eligibility
+    description: User eligibility verification for loyalty point redemption
+  - name: Points
+    description: Point balance and conversion operations
+  - name: Redemption
+    description: Point redemption and application to orders
+  - name: Payments
+    description: Partial payment processing
+  - name: Refunds
+    description: Point refund processing for canceled orders
+  - name: Business Rules
+    description: Business rule validation and constraints
+
+paths:
+  /users/{userId}/loyalty/eligibility:
+    get:
+      tags:
+        - Eligibility
+      summary: Check user eligibility for point redemption
+      description: |
+        Verifies if a user is eligible to redeem loyalty points during checkout.
+        Eligibility requires:
+        - User must be authenticated (logged in)
+        - User must have a minimum balance of 500 points
+      operationId: checkEligibility
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: Unique identifier of the user
+          schema:
+            type: string
+            format: uuid
+            example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      responses:
+        '200':
+          description: Eligibility check successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibilityResponse'
+              examples:
+                eligible:
+                  summary: User is eligible
+                  value:
+                    userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    isEligible: true
+                    currentBalance: 1500
+                    minimumRequired: 500
+                    message: "User is eligible to redeem loyalty points"
+                notEligible:
+                  summary: User is not eligible (insufficient points)
+                  value:
+                    userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    isEligible: false
+                    currentBalance: 250
+                    minimumRequired: 500
+                    message: "Insufficient points. Minimum 500 points required."
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /users/{userId}/loyalty/balance:
+    get:
+      tags:
+        - Points
+      summary: Get user's current loyalty point balance
+      description: Retrieves the current available loyalty point balance for a user, including expiration details
+      operationId: getPointBalance
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: Unique identifier of the user
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Point balance retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointBalanceResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /loyalty/convert:
+    post:
+      tags:
+        - Points
+      summary: Convert loyalty points to currency
+      description: |
+        Calculates the currency value for a given number of loyalty points.
+        Conversion rate: 100 points = $1.00 USD
+        Maximum redemption: 5,000 points ($50.00)
+      operationId: convertPoints
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversionRequest'
+            examples:
+              validConversion:
+                summary: Valid conversion request
+                value:
+                  points: 2500
+                  userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              maxConversion:
+                summary: Maximum allowed conversion
+                value:
+                  points: 5000
+                  userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      responses:
+        '200':
+          description: Conversion calculated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversionResponse'
+              examples:
+                success:
+                  summary: Successful conversion
+                  value:
+                    points: 2500
+                    currencyValue: 25.00
+                    currency: "USD"
+                    conversionRate: 100
+                    maxPointsAllowed: 5000
+                    maxCurrencyValue: 50.00
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /carts/{cartId}/validate-minimum:
+    post:
+      tags:
+        - Business Rules
+      summary: Validate cart meets minimum for point redemption
+      description: |
+        Validates that the cart subtotal (before taxes and shipping) meets the minimum requirement of $20.00
+        for loyalty point redemption.
+      operationId: validateCartMinimum
+      parameters:
+        - name: cartId
+          in: path
+          required: true
+          description: Unique identifier of the shopping cart
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Validation completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartValidationResponse'
+              examples:
+                meetsMinimum:
+                  summary: Cart meets minimum requirement
+                  value:
+                    cartId: "cart-123-abc"
+                    subtotal: 45.99
+                    minimumRequired: 20.00
+                    isValid: true
+                    message: "Cart meets minimum requirement for point redemption"
+                belowMinimum:
+                  summary: Cart below minimum requirement
+                  value:
+                    cartId: "cart-123-abc"
+                    subtotal: 15.50
+                    minimumRequired: 20.00
+                    isValid: false
+                    message: "Cart subtotal must be at least $20.00 to redeem points"
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /orders/{orderId}/redeem-points:
+    post:
+      tags:
+        - Redemption
+      summary: Apply loyalty points to an order
+      description: |
+        Redeems loyalty points against an order, calculating the discount and remaining balance.
+        This endpoint validates eligibility, cart minimum, and point availability before applying the redemption.
+      operationId: redeemPoints
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Unique identifier of the order
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedemptionRequest'
+            examples:
+              fullRedemption:
+                summary: Points cover full order amount
+                value:
+                  userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  pointsToRedeem: 3000
+              partialRedemption:
+                summary: Points cover partial order amount
+                value:
+                  userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  pointsToRedeem: 2000
+      responses:
+        '200':
+          description: Points redeemed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedemptionResponse'
+              examples:
+                partialPaymentNeeded:
+                  summary: Partial payment required
+                  value:
+                    orderId: "order-789-xyz"
+                    userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    pointsRedeemed: 2000
+                    discountApplied: 20.00
+                    originalTotal: 75.99
+                    remainingBalance: 55.99
+                    requiresAdditionalPayment: true
+                    transactionId: "txn-456-def"
+                    timestamp: "2026-01-15T14:30:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          description: Unprocessable entity - validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                insufficientPoints:
+                  summary: User has insufficient points
+                  value:
+                    error:
+                      code: "INSUFFICIENT_POINTS"
+                      message: "User does not have enough points for this redemption"
+                      details:
+                        requested: 3000
+                        available: 1500
+                cartBelowMinimum:
+                  summary: Cart below minimum threshold
+                  value:
+                    error:
+                      code: "CART_BELOW_MINIMUM"
+                      message: "Cart subtotal must be at least $20.00 to redeem points"
+                      details:
+                        currentSubtotal: 15.50
+                        minimumRequired: 20.00
+                exceedsMaximum:
+                  summary: Exceeds maximum redemption limit
+                  value:
+                    error:
+                      code: "EXCEEDS_MAXIMUM"
+                      message: "Cannot redeem more than 5,000 points per transaction"
+                      details:
+                        requested: 6000
+                        maximum: 5000
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /orders/{orderId}/payments/partial:
+    post:
+      tags:
+        - Payments
+      summary: Process partial payment for remaining balance
+      description: |
+        Processes the remaining balance after point redemption using a secondary payment method
+        (Credit Card or PayPal). This operation is atomic - both point deduction and payment must succeed.
+      operationId: processPartialPayment
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Unique identifier of the order
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartialPaymentRequest'
+            examples:
+              creditCard:
+                summary: Payment via credit card
+                value:
+                  userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  amount: 55.99
+                  paymentMethod: "CREDIT_CARD"
+                  paymentDetails:
+                    cardToken: "tok_visa_4242"
+                    cardLast4: "4242"
+                    cardBrand: "Visa"
+              paypal:
+                summary: Payment via PayPal
+                value:
+                  userId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  amount: 55.99
+                  paymentMethod: "PAYPAL"
+                  paymentDetails:
+                    paypalEmail: "user@example.com"
+                    paypalTransactionId: "PAY-123ABC"
+      responses:
+        '200':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartialPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '402':
+          description: Payment required - payment failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                paymentDeclined:
+                  summary: Payment method declined
+                  value:
+                    error:
+                      code: "PAYMENT_DECLINED"
+                      message: "Payment method was declined by the payment processor"
+                      details:
+                        reason: "Insufficient funds"
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /orders/{orderId}/cancel:
+    post:
+      tags:
+        - Refunds
+      summary: Cancel order and initiate point refund
+      description: |
+        Cancels an order and automatically triggers the refund of redeemed loyalty points.
+        Points are refunded to the user's account within 24 hours.
+      operationId: cancelOrder
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Unique identifier of the order to cancel
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelOrderRequest'
+      responses:
+        '200':
+          description: Order canceled successfully, point refund initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          description: Order cannot be canceled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                alreadyShipped:
+                  summary: Order already shipped
+                  value:
+                    error:
+                      code: "ORDER_ALREADY_SHIPPED"
+                      message: "Cannot cancel order that has already been shipped"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /users/{userId}/loyalty/refunds:
+    get:
+      tags:
+        - Refunds
+      summary: Get point refund history
+      description: Retrieves the history of point refunds for a user
+      operationId: getRefundHistory
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: Unique identifier of the user
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          description: Maximum number of records to return
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          description: Number of records to skip
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Refund history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundHistoryResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /users/{userId}/loyalty/transactions:
+    get:
+      tags:
+        - Points
+      summary: Get loyalty point transaction history
+      description: Retrieves complete transaction history including earning, redemption, expiration, and refunds
+      operationId: getTransactionHistory
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: Unique identifier of the user
+          schema:
+            type: string
+            format: uuid
+        - name: transactionType
+          in: query
+          description: Filter by transaction type
+          schema:
+            type: string
+            enum: [EARNED, REDEEMED, EXPIRED, REFUNDED]
+        - name: startDate
+          in: query
+          description: Filter transactions from this date (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: endDate
+          in: query
+          description: Filter transactions until this date (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          description: Maximum number of records to return
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          description: Number of records to skip
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Transaction history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionHistoryResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /loyalty/business-rules:
+    get:
+      tags:
+        - Business Rules
+      summary: Get current business rules and constraints
+      description: |
+        Retrieves the current business rules governing loyalty point redemption,
+        including expiration policies, exclusions, and earning restrictions.
+      operationId: getBusinessRules
+      responses:
+        '200':
+          description: Business rules retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessRulesResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    EligibilityResponse:
+      type: object
+      required:
+        - userId
+        - isEligible
+        - currentBalance
+        - minimumRequired
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Unique identifier of the user
+        isEligible:
+          type: boolean
+          description: Whether the user is eligible to redeem points
+        currentBalance:
+          type: integer
+          description: User's current loyalty point balance
+          minimum: 0
+        minimumRequired:
+          type: integer
+          description: Minimum points required for redemption
+          example: 500
+        message:
+          type: string
+          description: Human-readable eligibility status message
+
+    PointBalanceResponse:
+      type: object
+      required:
+        - userId
+        - totalBalance
+        - availableBalance
+      properties:
+        userId:
+          type: string
+          format: uuid
+        totalBalance:
+          type: integer
+          description: Total points earned (including expired)
+          minimum: 0
+        availableBalance:
+          type: integer
+          description: Currently available points for redemption
+          minimum: 0
+        pendingExpiration:
+          type: array
+          description: Points scheduled to expire soon
+          items:
+            type: object
+            properties:
+              points:
+                type: integer
+              expirationDate:
+                type: string
+                format: date-time
+
+    ConversionRequest:
+      type: object
+      required:
+        - points
+        - userId
+      properties:
+        points:
+          type: integer
+          description: Number of points to convert
+          minimum: 100
+          maximum: 5000
+          example: 2500
+        userId:
+          type: string
+          format: uuid
+          description: User requesting the conversion
+
+    ConversionResponse:
+      type: object
+      required:
+        - points
+        - currencyValue
+        - currency
+        - conversionRate
+      properties:
+        points:
+          type: integer
+          description: Number of points being converted
+        currencyValue:
+          type: number
+          format: float
+          description: Equivalent currency value
+          example: 25.00
+        currency:
+          type: string
+          description: Currency code
+          example: "USD"
+        conversionRate:
+          type: integer
+          description: Points required for 1 unit of currency
+          example: 100
+        maxPointsAllowed:
+          type: integer
+          description: Maximum points that can be redeemed per transaction
+          example: 5000
+        maxCurrencyValue:
+          type: number
+          format: float
+          description: Maximum currency value from point redemption
+          example: 50.00
+
+    CartValidationResponse:
+      type: object
+      required:
+        - cartId
+        - subtotal
+        - minimumRequired
+        - isValid
+      properties:
+        cartId:
+          type: string
+          description: Unique identifier of the cart
+        subtotal:
+          type: number
+          format: float
+          description: Cart subtotal (before taxes and shipping)
+        minimumRequired:
+          type: number
+          format: float
+          description: Minimum cart value required for point redemption
+          example: 20.00
+        isValid:
+          type: boolean
+          description: Whether cart meets minimum requirement
+        message:
+          type: string
+          description: Validation result message
+
+    RedemptionRequest:
+      type: object
+      required:
+        - userId
+        - pointsToRedeem
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: User redeeming the points
+        pointsToRedeem:
+          type: integer
+          description: Number of points to redeem
+          minimum: 100
+          maximum: 5000
+
+    RedemptionResponse:
+      type: object
+      required:
+        - orderId
+        - userId
+        - pointsRedeemed
+        - discountApplied
+        - originalTotal
+        - remainingBalance
+        - requiresAdditionalPayment
+        - transactionId
+        - timestamp
+      properties:
+        orderId:
+          type: string
+          format: uuid
+          description: Order identifier
+        userId:
+          type: string
+          format: uuid
+          description: User who redeemed points
+        pointsRedeemed:
+          type: integer
+          description: Number of points redeemed
+        discountApplied:
+          type: number
+          format: float
+          description: Discount amount in currency
+        originalTotal:
+          type: number
+          format: float
+          description: Original order total before discount
+        remainingBalance:
+          type: number
+          format: float
+          description: Amount still owed after point redemption
+        requiresAdditionalPayment:
+          type: boolean
+          description: Whether additional payment method is needed
+        transactionId:
+          type: string
+          description: Unique transaction identifier
+        timestamp:
+          type: string
+          format: date-time
+          description: When the redemption occurred
+
+    PartialPaymentRequest:
+      type: object
+      required:
+        - userId
+        - amount
+        - paymentMethod
+        - paymentDetails
+      properties:
+        userId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: float
+          description: Amount to charge (remaining balance)
+          minimum: 0.01
+        paymentMethod:
+          type: string
+          enum: [CREDIT_CARD, PAYPAL]
+          description: Payment method for remaining balance
+        paymentDetails:
+          type: object
+          description: Payment method specific details
+          oneOf:
+            - $ref: '#/components/schemas/CreditCardDetails'
+            - $ref: '#/components/schemas/PayPalDetails'
+
+    CreditCardDetails:
+      type: object
+      required:
+        - cardToken
+        - cardLast4
+        - cardBrand
+      properties:
+        cardToken:
+          type: string
+          description: Tokenized card information from payment gateway
+        cardLast4:
+          type: string
+          description: Last 4 digits of card number
+          pattern: '^[0-9]{4}$'
+        cardBrand:
+          type: string
+          description: Card brand (Visa, Mastercard, etc.)
+          example: "Visa"
+
+    PayPalDetails:
+      type: object
+      required:
+        - paypalEmail
+      properties:
+        paypalEmail:
+          type: string
+          format: email
+          description: PayPal account email
+        paypalTransactionId:
+          type: string
+          description: PayPal transaction identifier
+
+    PartialPaymentResponse:
+      type: object
+      required:
+        - orderId
+        - userId
+        - paymentStatus
+        - amountCharged
+        - paymentMethod
+        - transactionId
+        - timestamp
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        paymentStatus:
+          type: string
+          enum: [SUCCESS, FAILED, PENDING]
+        amountCharged:
+          type: number
+          format: float
+        paymentMethod:
+          type: string
+          enum: [CREDIT_CARD, PAYPAL]
+        transactionId:
+          type: string
+          description: Payment transaction identifier
+        timestamp:
+          type: string
+          format: date-time
+        receiptUrl:
+          type: string
+          format: uri
+          description: URL to payment receipt
+
+    CancelOrderRequest:
+      type: object
+      required:
+        - userId
+        - reason
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: User requesting cancellation
+        reason:
+          type: string
+          description: Reason for cancellation
+          maxLength: 500
+
+    CancelOrderResponse:
+      type: object
+      required:
+        - orderId
+        - status
+        - pointsToRefund
+        - refundStatus
+        - estimatedRefundTime
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [CANCELED]
+        pointsToRefund:
+          type: integer
+          description: Number of points being refunded
+        refundStatus:
+          type: string
+          enum: [PENDING, PROCESSING, COMPLETED]
+          description: Current status of point refund
+        estimatedRefundTime:
+          type: string
+          format: date-time
+          description: Estimated completion time for refund (within 24 hours)
+        refundTransactionId:
+          type: string
+          description: Refund transaction identifier
+
+    RefundHistoryResponse:
+      type: object
+      required:
+        - userId
+        - refunds
+        - totalCount
+      properties:
+        userId:
+          type: string
+          format: uuid
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundRecord'
+        totalCount:
+          type: integer
+          description: Total number of refund records
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    RefundRecord:
+      type: object
+      required:
+        - refundId
+        - orderId
+        - pointsRefunded
+        - status
+        - requestedAt
+      properties:
+        refundId:
+          type: string
+          description: Unique refund identifier
+        orderId:
+          type: string
+          format: uuid
+          description: Associated order
+        pointsRefunded:
+          type: integer
+          description: Number of points refunded
+        status:
+          type: string
+          enum: [PENDING, PROCESSING, COMPLETED, FAILED]
+        requestedAt:
+          type: string
+          format: date-time
+          description: When refund was requested
+        completedAt:
+          type: string
+          format: date-time
+          description: When refund was completed
+
+    TransactionHistoryResponse:
+      type: object
+      required:
+        - userId
+        - transactions
+        - totalCount
+      properties:
+        userId:
+          type: string
+          format: uuid
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionRecord'
+        totalCount:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    TransactionRecord:
+      type: object
+      required:
+        - transactionId
+        - type
+        - points
+        - timestamp
+      properties:
+        transactionId:
+          type: string
+          description: Unique transaction identifier
+        type:
+          type: string
+          enum: [EARNED, REDEEMED, EXPIRED, REFUNDED]
+          description: Type of transaction
+        points:
+          type: integer
+          description: Number of points (positive for earned/refunded, negative for redeemed/expired)
+        timestamp:
+          type: string
+          format: date-time
+        description:
+          type: string
+          description: Transaction description
+        orderId:
+          type: string
+          format: uuid
+          description: Associated order (if applicable)
+        expirationDate:
+          type: string
+          format: date-time
+          description: When earned points will expire (for EARNED transactions)
+
+    BusinessRulesResponse:
+      type: object
+      required:
+        - conversionRate
+        - minimumBalance
+        - maximumRedemption
+        - cartMinimum
+        - pointExpiration
+        - exclusions
+      properties:
+        conversionRate:
+          type: object
+          properties:
+            pointsPerDollar:
+              type: integer
+              example: 100
+              description: Points required for $1 USD
+            description:
+              type: string
+              example: "100 points = $1.00 USD"
+        minimumBalance:
+          type: integer
+          example: 500
+          description: Minimum points required to redeem
+        maximumRedemption:
+          type: object
+          properties:
+            points:
+              type: integer
+              example: 5000
+            currencyValue:
+              type: number
+              format: float
+              example: 50.00
+            currency:
+              type: string
+              example: "USD"
+        cartMinimum:
+          type: object
+          properties:
+            amount:
+              type: number
+              format: float
+              example: 20.00
+            currency:
+              type: string
+              example: "USD"
+            description:
+              type: string
+              example: "Cart subtotal (before taxes and shipping) must be at least $20.00"
+        pointExpiration:
+          type: object
+          properties:
+            expirationPeriod:
+              type: integer
+              example: 12
+              description: Months until points expire
+            description:
+              type: string
+              example: "Points expire 12 months after earning date"
+        exclusions:
+          type: object
+          properties:
+            cannotPayForShipping:
+              type: boolean
+              example: true
+            cannotPayForTaxes:
+              type: boolean
+              example: true
+            noEarningOnRedemption:
+              type: boolean
+              example: true
+              description: Users cannot earn points on orders where points were redeemed
+        refundPolicy:
+          type: object
+          properties:
+            refundTimeframe:
+              type: string
+              example: "24 hours"
+            description:
+              type: string
+              example: "Points are refunded within 24 hours of order cancellation"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              description: Machine-readable error code
+              example: "INSUFFICIENT_POINTS"
+            message:
+              type: string
+              description: Human-readable error message
+              example: "User does not have enough points for this redemption"
+            details:
+              type: object
+              description: Additional error context
+              additionalProperties: true
+            timestamp:
+              type: string
+              format: date-time
+              description: When the error occurred
+
+  responses:
+    BadRequestError:
+      description: Bad request - invalid input parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "INVALID_REQUEST"
+              message: "Invalid request parameters"
+              details:
+                field: "points"
+                issue: "Points must be between 100 and 5000"
+
+    UnauthorizedError:
+      description: Unauthorized - authentication required or failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "UNAUTHORIZED"
+              message: "Authentication required. Please provide a valid Bearer token."
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "NOT_FOUND"
+              message: "Requested resource not found"
+              details:
+                resource: "user"
+                id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "INTERNAL_SERVER_ERROR"
+              message: "An unexpected error occurred. Please try again later."
+              timestamp: "2026-01-15T14:30:00Z"

@@ -1,0 +1,237 @@
+{
+  "project_key": "ECOM",
+  "feature": {
+    "issue_type": "Feature",
+    "summary": "E-Commerce Checkout Enhancements - Loyalty Rewards Module",
+    "description": "Implement Smart Loyalty Point Redemption feature to allow registered users to apply accumulated loyalty points toward their purchase during the checkout process to receive a discount.",
+    "priority": "High",
+    "labels": ["checkout", "loyalty", "rewards", "e-commerce"]
+  },
+  "epics": [
+    {
+      "issue_type": "Epic",
+      "summary": "Loyalty Point Redemption System",
+      "description": "Build the complete loyalty point redemption functionality including eligibility checks, conversion logic, balance management, and refund processing.",
+      "priority": "High",
+      "labels": ["loyalty-redemption", "checkout"],
+      "stories": [
+        {
+          "issue_type": "Story",
+          "summary": "Implement Eligibility Check for Loyalty Point Redemption",
+          "description": "**User Story:**\nAs a registered user\nI want to see the 'Redeem Points' option during checkout\nSo that I can apply my loyalty points if I am eligible\n\n**Acceptance Criteria:**\n- The 'Redeem Points' option appears only for logged-in users\n- User must have a minimum balance of 500 points to see the option\n- Non-logged-in users do not see the redemption option\n- Users with less than 500 points do not see the redemption option\n- System validates user authentication and point balance in real-time",
+          "priority": "High",
+          "labels": ["eligibility", "authentication"],
+          "subtasks": [
+            {
+              "issue_type": "Sub-task",
+              "summary": "Create API endpoint for checking user eligibility",
+              "description": "Develop REST API endpoint to verify user login status and point balance (minimum 500 points)",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Implement frontend eligibility validation",
+              "description": "Add JavaScript logic to show/hide 'Redeem Points' option based on API response",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Write unit tests for eligibility logic",
+              "description": "Create JUnit tests for eligibility validation covering logged-in/out scenarios and point balance thresholds",
+              "priority": "Medium"
+            }
+          ]
+        },
+        {
+          "issue_type": "Story",
+          "summary": "Implement Points to Currency Conversion Logic",
+          "description": "**User Story:**\nAs a user redeeming points\nI want to see how much discount I will receive\nSo that I understand the value of my points\n\n**Acceptance Criteria:**\n- System converts points at rate of 100 points = $1.00 USD\n- Conversion calculation is accurate and consistent\n- UI displays both points being redeemed and equivalent dollar amount\n- Maximum redemption limit of 5,000 points ($50.00) is enforced\n- System prevents redemption exceeding current point balance",
+          "priority": "High",
+          "labels": ["conversion", "calculation"],
+          "subtasks": [
+            {
+              "issue_type": "Sub-task",
+              "summary": "Create conversion calculation service",
+              "description": "Implement service class to convert points to USD at 100:1 ratio with validation for max 5,000 points",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Add balance validation logic",
+              "description": "Implement check to ensure user cannot redeem more points than available in their account",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Build UI display for conversion preview",
+              "description": "Create UI component showing points entered and equivalent dollar discount in real-time",
+              "priority": "Medium"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Write unit tests for conversion logic",
+              "description": "Create test cases for conversion calculations, max limit enforcement, and balance validation",
+              "priority": "Medium"
+            }
+          ]
+        },
+        {
+          "issue_type": "Story",
+          "summary": "Implement Cart Minimum Validation",
+          "description": "**User Story:**\nAs a business owner\nI want to ensure points are only applied on orders meeting minimum value\nSo that we maintain profitability on small transactions\n\n**Acceptance Criteria:**\n- Points can only be applied if cart subtotal (before taxes/shipping) is at least $20.00\n- System displays clear error message if cart is below minimum\n- Validation occurs before allowing point redemption\n- Cart subtotal calculation excludes taxes and shipping fees",
+          "priority": "Medium",
+          "labels": ["validation", "cart"],
+          "subtasks": [
+            {
+              "issue_type": "Sub-task",
+              "summary": "Implement cart subtotal calculation",
+              "description": "Create method to calculate cart subtotal excluding taxes and shipping",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Add minimum threshold validation",
+              "description": "Implement validation to check if cart subtotal meets $20.00 minimum before allowing redemption",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Create error messaging for minimum not met",
+              "description": "Design and implement user-friendly error message when cart is below $20.00 threshold",
+              "priority": "Medium"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Write unit tests for cart minimum validation",
+              "description": "Create test cases for various cart values above and below $20.00 threshold",
+              "priority": "Medium"
+            }
+          ]
+        },
+        {
+          "issue_type": "Story",
+          "summary": "Implement Partial Payment Flow",
+          "description": "**User Story:**\nAs a user redeeming points\nI want to pay the remaining balance with another payment method\nSo that I can complete my purchase when points don't cover the full amount\n\n**Acceptance Criteria:**\n- System calculates remaining balance after point redemption\n- UI prompts for secondary payment method (Credit Card or PayPal) for remainder\n- Payment flow integrates seamlessly with existing payment gateway\n- Order confirmation shows both points redeemed and payment method used\n- Transaction is atomic - both point deduction and payment must succeed",
+          "priority": "High",
+          "labels": ["payment", "integration"],
+          "subtasks": [
+            {
+              "issue_type": "Sub-task",
+              "summary": "Calculate remaining balance after points",
+              "description": "Implement logic to calculate order total minus point discount to determine remaining payment needed",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Build secondary payment method selector UI",
+              "description": "Create UI component to select Credit Card or PayPal for remaining balance",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Integrate with payment gateway for partial payments",
+              "description": "Modify payment gateway integration to handle partial payment amounts after point redemption",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Implement atomic transaction handling",
+              "description": "Ensure point deduction and payment processing are handled as single atomic transaction with rollback capability",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Update order confirmation to show payment breakdown",
+              "description": "Modify order confirmation page to display points redeemed and secondary payment method details",
+              "priority": "Medium"
+            }
+          ]
+        },
+        {
+          "issue_type": "Story",
+          "summary": "Implement Point Refund Processing",
+          "description": "**User Story:**\nAs a user who canceled an order\nI want my redeemed points returned to my account\nSo that I can use them for future purchases\n\n**Acceptance Criteria:**\n- Points are automatically refunded when order is canceled\n- Refund completes within 24 hours of cancellation\n- User receives notification of point refund\n- Refunded points are added back to user's available balance\n- Refund transaction is logged in user's point history",
+          "priority": "High",
+          "labels": ["refund", "cancellation"],
+          "subtasks": [
+            {
+              "issue_type": "Sub-task",
+              "summary": "Create point refund service",
+              "description": "Implement service to add redeemed points back to user account upon order cancellation",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Build automated refund trigger on order cancellation",
+              "description": "Create event listener to trigger point refund when order status changes to 'Canceled'",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Implement 24-hour refund processing queue",
+              "description": "Set up background job to process point refunds within 24-hour SLA",
+              "priority": "Medium"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Create refund notification system",
+              "description": "Implement email/SMS notification to inform user of point refund completion",
+              "priority": "Medium"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Add refund transaction logging",
+              "description": "Log all point refund transactions in user's point history with timestamp and order reference",
+              "priority": "Medium"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Write unit tests for refund logic",
+              "description": "Create test cases for refund processing, timing, and transaction logging",
+              "priority": "Medium"
+            }
+          ]
+        },
+        {
+          "issue_type": "Story",
+          "summary": "Implement Business Rules and Constraints",
+          "description": "**User Story:**\nAs a business stakeholder\nI want to enforce business rules on point redemption\nSo that the loyalty program remains sustainable and profitable\n\n**Acceptance Criteria:**\n- Points cannot be used to pay for shipping fees\n- Points cannot be used to pay for government taxes\n- System enforces 12-month expiration on earned points\n- Users cannot earn new points on transactions where points were redeemed\n- All rules are clearly communicated to users in UI",
+          "priority": "Medium",
+          "labels": ["business-rules", "constraints"],
+          "subtasks": [
+            {
+              "issue_type": "Sub-task",
+              "summary": "Implement shipping and tax exclusion logic",
+              "description": "Ensure point redemption applies only to product subtotal, excluding shipping and taxes",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Build point expiration tracking system",
+              "description": "Create background job to track and expire points 12 months after earning date",
+              "priority": "High"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Implement no-earn rule for redeemed transactions",
+              "description": "Modify point earning logic to exclude transactions where points were redeemed",
+              "priority": "Medium"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Create user-facing documentation of rules",
+              "description": "Add tooltips, help text, and FAQ section explaining all business rules and constraints",
+              "priority": "Low"
+            },
+            {
+              "issue_type": "Sub-task",
+              "summary": "Write unit tests for business rules",
+              "description": "Create comprehensive test suite for all business rule enforcement",
+              "priority": "Medium"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
